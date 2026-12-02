@@ -31,6 +31,21 @@ Yes. Grouping the 293,402 test visits by score and checking what really happened
 Validation looks the same. At the very top the model is slightly too cautious (says 44%, really 54%).
 Course link: this is why we can read the sigmoid output as a probability (binary cross-entropy training).
 
+## "Why predict coming back, not the overall chance to buy?"
+
+1. Nudge acts only when a shopper **leaves without buying**. Their chance of buying in this visit is already 0, so
+   "will they buy?" and "will they come back and buy?" are the same question at that moment. An earlier version
+   predicted "buys in this visit" (`build_sessions`) and was dropped: by the time a message goes out, the visit is over.
+2. "They come back anyway" is exactly what Nudge looks for. A high score means **keep your discount** (it would be
+   wasted), a very low score means just browsing (stay quiet), and the middle is where a discount can change something.
+3. 7 days: the question needs a time limit, and abandoned-cart flows work within hours to days. The label is
+   "buys anything", not "buys the same product" (only about half buy from the cart they left).
+4. What a shop really wants is the **difference** a discount makes: chance with the discount minus chance without it.
+   Nudge predicts the "without" part; the "with" part needs an A/B test.
+
+One line for the pitch: "When a shopper leaves, Nudge asks: will they come back and buy on their own? If yes, keep
+your discount. If they're undecided, that's where a discount can actually change something."
+
 ## Can it reach 100%?
 
 No. The highest test score is 57%. Two reasons:
