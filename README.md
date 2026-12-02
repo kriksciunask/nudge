@@ -10,6 +10,8 @@ alternative specification) reads their clicks in order and gives the chance they
 their own. A decision layer turns that chance into **no message**, **reminder + 10%**, or **reminder only**. The shop
 owner sets one "how generous are you with discounts" slider. Full write-up: [`docs/report.md`](docs/report.md).
 
+**Team:** start with [`docs/START_HERE.md`](docs/START_HERE.md) (get the project, learn it with an AI, what to be able to answer).
+
 ## Run the demo
 
 You need git and Python 3.12 or 3.13 (not 3.15: PyTorch may not support it yet).

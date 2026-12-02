@@ -232,7 +232,8 @@ div[class*="st-key-rm_"] { display:flex; justify-content:flex-end; }
 
 /* --- Live meter: the chance after every click (every part has a fixed height, so nothing jumps) --- */
 .nm-label { font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 10px; }
-.nm-sub { font-size: 14px; line-height: 1.4; color: var(--muted); min-height: 2.8em; margin-top: 2px; }
+.nm-sub { font-size: 14px; line-height: 1.4; color: var(--muted); min-height: 5.6em; margin-top: 2px; }
+.nm-sub b { color: var(--ink); }
 .nm-hero-row { display:flex; align-items:baseline; gap: 10px; height: 62px; }
 .nm-hero { font-size: 58px; font-weight: 800; line-height: 1; letter-spacing: -.05em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .nm-hero .pc { font-size: .5em; margin-left: 2px; letter-spacing: 0; color: var(--muted); }
@@ -602,6 +603,31 @@ def chance(words: tuple[str, ...]) -> float:
 
 def pct(p: float) -> int:
     return round(p * 100)
+
+
+# All scored visits in the round-2 data (2,919,170 visits that ended without a purchase): 8.7% come back and buy
+# within 7 days. The score is calibrated (a score of 0.25 means about 25 in 100 really come back), so it reads
+# as "out of 100 shoppers like this" and compares fairly with this average. See docs/how-to-read-the-score.md.
+AVERAGE_COMEBACK = 0.087
+
+
+def in_100(p: float) -> str:
+    """'about 24' / 'fewer than 1': how many of 100 shoppers like this come back and buy on their own."""
+    return "fewer than 1" if pct(p) < 1 else f"about {pct(p)}"
+
+
+def vs_average(p: float) -> str:
+    """The score next to the average shopper, in words: '2.8× the average shopper (9 in 100)'."""
+    r = p / AVERAGE_COMEBACK
+    if r >= 1.5:
+        rel = f"<b>{r:.1f}×</b> the average shopper"
+    elif r > 0.67:
+        rel = "<b>about the same</b> as the average shopper"
+    elif r >= 0.5:
+        rel = "<b>below</b> the average shopper"
+    else:
+        rel = "<b>less than half</b> the average shopper"
+    return f"{rel} ({pct(AVERAGE_COMEBACK)} in 100)"
 
 
 # --- Look inside the model: attention (where it looked) and leave-one-out (what changes the answer) ------
@@ -1047,8 +1073,8 @@ if page == "left":
         chat = f'<div class="bz-day">Today</div><div class="bz-bubble msg">{pic}<p>{text}</p><small>{time.strftime("%H:%M")}</small></div>'
     st.markdown(
         f'<div class="bz-result"><div class="bz-card">'
-        f'<div class="bz-top"><div><div class="bz-hero-label"><b class="k">Purchase intent</b><br>chance they come back and buy on their own within 7 days '
-        f'<b>without any message</b></div><div class="bz-hero">{pct(p)}<sup>%</sup></div></div>'
+        f'<div class="bz-top"><div><div class="bz-hero-label"><b class="k">Purchase intent</b><br>Out of 100 shoppers who leave like this, '
+        f'{in_100(p)} come back and buy within 7 days <b>without any message</b>. That\'s {vs_average(p)}.</div><div class="bz-hero">{pct(p)}<sup>%</sup></div></div>'
         f'<div class="bz-decision"><small>Suggested action</small><div class="d">{verdict}</div><div class="why">{why}</div>{money}</div></div>'
         f'<div class="bz-story"><small>The chance after each click</small>{story}</div>'
         f'<div class="bz-seen"><small>What Nudge saw</small><div class="bz-chips">{chips(words)}</div></div>'
@@ -1108,7 +1134,8 @@ with side:
             f'<div class="bz-nudge-title"><i></i>Nudge · live</div>'
             f'<div class="nm-label">Purchase intent</div>'
             f'<div class="nm-hero-row"><span class="nm-hero">{pct(now)}<span class="pc">%</span></span>{delta}</div>'
-            f'<div class="nm-sub">chance they come back and buy on their own within 7 days</div>'
+            f'<div class="nm-sub">Out of 100 shoppers who leave like this, {in_100(now)} come back and buy on their own '
+            f'within 7 days. That\'s {vs_average(now)}.</div>'
             + chance_chart(hist, low, high)
             + f'<div class="nm-act z{on}"><small>Suggested action</small><b><i></i>{ACTION_LINE[on]}</b></div>'
             f'<div class="nm-why">{esc(why_line(words))}</div>' + seen,
