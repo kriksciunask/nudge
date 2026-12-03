@@ -827,7 +827,7 @@ with main:
         left_col, right_col = st.columns([1, 1], gap="large")
         with left_col, st.container(key="pdp_img"):
             product_image(row)
-            if row["friend"]:   # easter egg: a real photo of the product "in the wild"
+            if isinstance(row["friend"], str):   # easter egg: a real photo of the product "in the wild"
                 st.markdown(f'<div class="bz-wild"><div class="bz-wild-title">Customer photos</div>'
                             f'<img src="{thumb(row["friend"], 900)}" alt="A customer with this product">'
                             f'<div class="bz-wild-cap">Spotted in the wild</div></div>', unsafe_allow_html=True)
