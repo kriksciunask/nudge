@@ -1,0 +1,15 @@
+{
+  "id": "kriksciunas/nudge-08-roberta-finetune-s43",
+  "title": "nudge-08-roberta-finetune-s43",
+  "code_file": "08_roberta_finetune.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [
+    "kriksciunas/nudge-roberta-visits"
+  ],
+  "competition_sources": [],
+  "kernel_sources": []
+}

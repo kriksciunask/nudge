@@ -8,7 +8,9 @@ Same test shoppers, same cut-off rule (best F1 on VALIDATION), same money rule (
 abandoners with the lowest score, cut-off from validation), same bootstrap over shoppers (200 draws).
 RoBERTa is ONE seed (one run fits the free GPU budget), so it is also compared with our Transformer's seed 42 alone.
 
-Run: python scripts/evaluate_roberta.py [folder with roberta_val.npy / roberta_test.npy]
+Run: python scripts/evaluate_roberta.py [folder]
+     folder = one run (roberta_val.npy, roberta_test.npy) or a folder of runs (s42/, s43/, ...; scores averaged
+     over seeds, like our models). Output files are named after the folder, e.g. results/roberta_quality.csv.
 """
 
 import json
@@ -39,7 +41,14 @@ for name, info in final.items():
 seed42 = final["Transformer"]["tags"][0]
 assert seed42.endswith("_s42")
 scores["Transformer (seed 42 only)"] = {part: np.load(TUNED / f"{seed42}_{part}.npy") for part in ("val", "test")}
-scores["RoBERTa-large (fine-tuned)"] = {"val": np.load(ROBERTA / "roberta_val.npy"), "test": np.load(ROBERTA / "roberta_test.npy")}
+runs = [ROBERTA] if (ROBERTA / "roberta_test.npy").exists() else sorted(d for d in ROBERTA.iterdir() if (d / "roberta_test.npy").exists())
+assert runs, f"no roberta_test.npy in {ROBERTA}"
+R = f"RoBERTa-large (fine-tuned, {len(runs)} seed{'s' if len(runs) > 1 else ''})"
+scores[R] = {part: np.mean([np.load(d / f"roberta_{part}.npy") for d in runs], axis=0) for part in ("val", "test")}
+if len(runs) > 1:
+    first = runs[0]
+    scores["RoBERTa-large (seed 42 only)"] = {part: np.load(first / f"roberta_{part}.npy") for part in ("val", "test")}
+print("RoBERTa runs:", [str(d) for d in runs])
 for name, s in scores.items():
     assert len(s["val"]) == len(val_df) and len(s["test"]) == len(test_df), f"{name}: rows do not match"
 
@@ -49,8 +58,8 @@ for name, s in scores.items():
     frame[name] = s["test"]
 
 METRICS = ("auc", "pr_auc", "precision", "recall", "f1")
-R = "RoBERTa-large (fine-tuned)"
-PAIRS = [(R, "Transformer"), (R, "Transformer (seed 42 only)"), (R, "Logistic regression")]
+PAIRS = [(R, "Transformer"), (R, "Logistic regression")]
+PAIRS.append(("RoBERTa-large (seed 42 only)" if len(runs) > 1 else R, "Transformer (seed 42 only)"))
 
 
 def ladder(d):
@@ -102,14 +111,14 @@ money_table = pd.DataFrame([{"policy": p, "discounts": money_point[(p, "discount
 top_table = pd.DataFrame({"come-back rate in top 10%": {n: top_share_rate(y_test, frame[n].to_numpy(), 0.10) for n in scores}})
 top_table["times the average"] = top_table.iloc[:, 0] / y_test.mean()
 
-quality_table.round(4).to_csv(OUT / "roberta_quality.csv")
-diff_table.round(4).to_csv(OUT / "roberta_differences.csv")
-money_table.to_csv(OUT / "roberta_money.csv")
-top_table.round(4).to_csv(OUT / "roberta_top10.csv")
+NAME = ROBERTA.name if ROBERTA.name.startswith("roberta") else "roberta"
+quality_table.round(4).to_csv(OUT / f"{NAME}_quality.csv")
+diff_table.round(4).to_csv(OUT / f"{NAME}_differences.csv")
+money_table.to_csv(OUT / f"{NAME}_money.csv")
+top_table.round(4).to_csv(OUT / f"{NAME}_top10.csv")
 pd.set_option("display.width", 200)
 print(quality_table.round(4), "\n\n", diff_table.round(4), "\n\n", money_table, "\n\n", top_table.round(4))
-history = ROBERTA / "history.json"
-if history.exists():
+for history in [d / "history.json" for d in runs if (d / "history.json").exists()]:
     h = json.loads(history.read_text())
-    print(f"\nRoBERTa: {h.get('train_visits_seen', '?'):,} of {h.get('train_visits_available', '?'):,} training visits, "
+    print(f"{history.parent.name}: {h.get('train_visits_seen', '?'):,} of {h.get('train_visits_available', '?'):,} training visits, "
           f"{h.get('train_hours', 0):.1f} h, best step {h.get('best_step')} of {h.get('steps_done')}")

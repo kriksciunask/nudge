@@ -36,6 +36,8 @@ in `scripts/evaluate_roberta.py` with the same functions as every other model.
 
 **Owner.** Main model / comparison."""),
 ("code", """SMOKE = False          # True = a 10-minute test run on a small slice (checks the code before the long run)
+ON_MAC = False         # True = backup run on the Mac's GPU (MPS): fewer training visits, no 16-bit training
+TRAIN_LIMIT = None     # None = all training visits (they are stored in random order, so the first N are a random sample)
 SEED = 42
 MODEL_NAME = "roberta-large"
 MAX_LEN = 320          # RoBERTa tokens per visit (texts keep the last 30 clicks; p99 is about 270 tokens)
@@ -62,12 +64,19 @@ def set_seed(seed=SEED):
     random.seed(seed); np.random.seed(seed); torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)
 
 set_seed()
-assert torch.cuda.is_available(), "No GPU: set Accelerator = GPU T4 x2"
-device = torch.device("cuda")
-print(torch.cuda.device_count(), "x", torch.cuda.get_device_name(0))
+if torch.cuda.is_available():
+    device = torch.device("cuda")
+    print(torch.cuda.device_count(), "x", torch.cuda.get_device_name(0))
+elif ON_MAC and torch.backends.mps.is_available():
+    device = torch.device("mps")
+    print("Apple GPU (MPS)")
+else:
+    raise SystemExit("No GPU: on Kaggle set Accelerator = GPU T4 x2")
 
-path = glob.glob("/kaggle/input/**/visits_text.parquet", recursive=True)[0]
+path = (glob.glob("/kaggle/input/**/visits_text.parquet", recursive=True) or [os.environ.get("VISITS_TEXT", "")])[0]
 data = pd.read_parquet(path)
+if TRAIN_LIMIT:
+    data = pd.concat([data[data["split"] == "train"].head(TRAIN_LIMIT), data[data["split"] != "train"]])
 if SMOKE:
     data = pd.concat([data[data["split"] == "train"].head(20_000), data[(data["split"] != "train") & (data["row"] < 5_000)]])
     CHECK_EVERY, VAL_CHECK_N, TRAIN_HOURS, PLAN_AFTER, WARMUP_STEPS = 100, 2_000, 0.05, 50, 50
@@ -124,6 +133,9 @@ train_loader = make_loader("train", BATCH, shuffle=True)
 check_loader = make_loader("valid", 256, rows=check_rows)
 print(len(train_loader), "training steps per epoch")"""),
 ("code", """model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=1).to(device)
+# Memory saver: keep only each block's input during the forward pass and recompute the rest in the backward pass
+# (about 30% slower, but a batch of the longest visits no longer overflows a 16 GB GPU)
+model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 print(f"{sum(p.numel() for p in model.parameters()):,} parameters")
 if torch.cuda.device_count() > 1:
     model = nn.DataParallel(model)      # two T4s: each takes half of every batch
@@ -142,10 +154,12 @@ def lr_factor(s):
     return max(0.0, (plan["steps"] - s) / max(1, plan["steps"] - WARMUP_STEPS))
 
 scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_factor)
-scaler = torch.cuda.amp.GradScaler()    # 16-bit numbers on the GPU: about 2x faster on T4
+scaler = torch.amp.GradScaler("cuda", enabled=device.type == "cuda")   # 16-bit numbers on the GPU: about 2x faster on T4
 
 def logits_of(ids, mask):
-    with torch.autocast("cuda", dtype=torch.float16):
+    # 16-bit on Kaggle's GPU; on the Mac only when scoring (training in 16-bit there has no loss scaling)
+    half = device.type == "cuda" or (device.type == "mps" and not model.training)
+    with torch.autocast(device.type, dtype=torch.float16, enabled=half):
         return model(input_ids=ids, attention_mask=mask).logits.squeeze(-1).float()
 
 @torch.no_grad()
@@ -245,12 +259,15 @@ nb = {"cells": [cell(k, t) for k, t in cells], "metadata": {"kernelspec": {"disp
 nb_path = ROOT / "notebooks" / "08_roberta_finetune.ipynb"
 nb_path.write_text(json.dumps(nb, indent=1))
 
-for folder, kernel, smoke in (("roberta_kernel", KERNEL, False), ("roberta_smoke", KERNEL.replace("finetune", "smoke"), True)):
+VARIANTS = [("roberta_kernel", KERNEL, False, 42), ("roberta_smoke", KERNEL.replace("finetune", "smoke"), True, 42),
+            ("roberta_s43", KERNEL + "-s43", False, 43), ("roberta_s44", KERNEL + "-s44", False, 44)]
+for folder, kernel, smoke, seed in VARIANTS:
     kernel_dir = ROOT / "kaggle" / folder
     kernel_dir.mkdir(parents=True, exist_ok=True)
     text = json.dumps(nb, indent=1)
     if smoke:
         text = text.replace("SMOKE = False", "SMOKE = True", 1)
+    text = text.replace("SEED = 42", f"SEED = {seed}", 1)
     (kernel_dir / "08_roberta_finetune.ipynb").write_text(text)
     (kernel_dir / "kernel-metadata.json").write_text(json.dumps({
         "id": kernel, "title": kernel.split("/")[1], "code_file": "08_roberta_finetune.ipynb",
