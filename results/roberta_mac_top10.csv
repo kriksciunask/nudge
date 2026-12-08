@@ -1,0 +1,6 @@
+,come-back rate in top 10%,times the average
+Logistic regression,0.2371,2.7032
+RNN,0.2401,2.7378
+Transformer,0.2454,2.7981
+Transformer (seed 42 only),0.2445,2.788
+"RoBERTa-large (fine-tuned, 1 seed)",0.2332,2.6589
