@@ -410,3 +410,26 @@ At the middle setting Nudge saves 29% of the wasted discount (electronics: -43% 
 **Honest reading: Nudge alone does NOT beat a smart workflow on € wasted.** Escalation at 24 h is about equal to Nudge@60% (ranges overlap) while sending more discounts; escalation at 48 h wastes clearly less (-65% vs -43%). A cart-value segment rule (found on validation, about Nudge's discount count) also wastes less (-57%), though it skips more non-returners (8,838 vs 7,315). The reason is partly mechanical: waiting lets the shop see who buys anyway, and the 10% is worth 10% of the order, so skipping big carts saves euros regardless of intent. What Nudge adds: it decides at the decision moment with no waiting, and it **combines** with escalation: Nudge + 24 h wastes -66%, as little as escalation at 48 h, with fewer discounts (11,313 vs 14,763) and a 24 h instead of 48 h delay.
 
 **Catches:** (1) a late discount reaches people later, and our data has no messages, so it cannot say whether the delay loses sales (only an A/B test can). (2) Escalation discounts every non-returner by design (that is the margin-to-browsers problem); its "left without nudge" is only the people removed by one-per-week, who still got the reminder. (3) The one-per-week rule uses the decision time for escalation, a small simplification. (4) Prediction is not causation, as everywhere. Pitch line: "Nudge is not a replacement for a smart flow, it is the decision layer you put in front of it."
+
+## 15. Pretrained comparison: RoBERTa-large fine-tuned (7–8 Dec)
+
+Why: the lecturer suggested comparing with a pretrained model of several hundred million parameters, fine-tuned for our task.
+Model: RoBERTa-large (355 M parameters, Hugging Face `roberta-large`). It is a comparison only, never the main model (course rule).
+Input: each visit's click words written out as English (nudge/verbalize.py, e.g. "Returning shopper. Viewed expensive product. Added expensive product to cart again quickly."); long visits keep the last 30 clicks.
+Training: one classification output, BCE loss, AdamW lr 1e-5, warmup 1,000 steps then linear decay, one seed (42); best weights picked on validation loss.
+Scoring: same 293,402 test visits, same cut-off rule, same money rule, same 200-draw shopper bootstrap as 05_evaluation (scripts/evaluate_roberta.py).
+
+**Mac run (backup lane)**: Apple M3 GPU, batch 16, max 256 tokens, 3 h training = 61,680 of 2.34 M training visits (2.6%), then 8 h scoring.
+Three tries ran out of GPU memory. Fix: round every batch's length up to a multiple of 32, so the GPU sees 8 shapes instead of 256.
+
+| Test (293k visits) | AUC | PR-AUC | € wasted at 60% |
+| --- | --- | --- | --- |
+| Logistic regression | 0.716 | 0.196 | 72,317 |
+| RNN | 0.727 | 0.204 | 69,764 |
+| Transformer (3 seeds) | 0.729 | 0.213 | 68,785 |
+| RoBERTa-large, 62k visits, 1 seed | 0.720 | 0.198 | 76,894 |
+
+Paired bootstrap: RoBERTa − Transformer AUC −0.009 (clearly lower), RoBERTa − LR AUC +0.004 (clearly higher), PR-AUC vs LR not clearly different.
+Reading: with 2.6% of the data, a 355 M model that knows English is between counts and our 0.1 M Transformer. Its language knowledge does not help, because the "words" are click codes, not natural language.
+
+**Kaggle run (full data)**: 2× T4 GPU, batch 64, 9 h limit (about 2.2 M visits). Results below when it finishes.

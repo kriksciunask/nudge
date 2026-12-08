@@ -25,8 +25,26 @@ os.chdir(out)
 nb = json.loads((ROOT / "notebooks" / "08_roberta_finetune.ipynb").read_text())
 src = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
 settings = {"ON_MAC = False": "ON_MAC = True", "TRAIN_LIMIT = None": f"TRAIN_LIMIT = {limit}",
-            "TRAIN_HOURS = 9.0": f"TRAIN_HOURS = {hours}", "BATCH = 64 ": "BATCH = 32 ",
-            "CHECK_EVERY = 2000": "CHECK_EVERY = 500", "VAL_CHECK_N = 20_000": "VAL_CHECK_N = 5_000",
+            "TRAIN_HOURS = 9.0": f"TRAIN_HOURS = {hours}", "BATCH = 64 ": "BATCH = 16 ",
+            # Mac GPU shares the 16 GB with everything else: batch 32 of the longest visits ran out of memory (7 Dec)
+            "MAX_LEN = 320 ": "MAX_LEN = 256 ",
+            "running += loss.item() * len(y); rows += len(y); step += 1":
+                "running += loss.item() * len(y); rows += len(y); step += 1\n"
+                "        if step % 50 == 0: torch.mps.empty_cache()",
+            # second try ran out of memory right after the first validation check (7 Dec 21:50): smaller scoring
+            # batches, free the text table, half-size copy of the best weights, clear the GPU cache after checks
+            'check_loader = make_loader("valid", 256, rows=check_rows)': 'check_loader = make_loader("valid", 64, rows=check_rows)',
+            'loader = make_loader(split, 256)': 'loader = make_loader(split, 64)',
+            'print(tokenizer.convert_ids_to_tokens(tensors["train"][0][0][:20].long()))':
+                'print(tokenizer.convert_ids_to_tokens(tensors["train"][0][0][:20].long()))\ndel data, part; import gc; gc.collect()',
+            'val_loss, val_pr, val_auc = evaluate(check_loader)': 'val_loss, val_pr, val_auc = evaluate(check_loader); torch.mps.empty_cache()',
+            'best_state = {k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()}':
+                'best_state = {k: v.detach().to("cpu", dtype=torch.float16 if v.is_floating_point() else v.dtype, copy=True) for k, v in model.state_dict().items()}; torch.mps.empty_cache()',
+            "model.load_state_dict(best_state)": "model.load_state_dict(best_state); del best_state; gc.collect(); torch.mps.empty_cache()",
+            # third try ran out of memory mid-training (7 Dec 23:45): every batch length 1..256 is a new shape for the
+            # Mac GPU's caches; rounding up to a multiple of 32 leaves only 8 shapes
+            "ids = ids[:, :int(lengths.max())]": "ids = ids[:, :min(MAX_LEN, -(-int(lengths.max()) // 32) * 32)]",
+            "CHECK_EVERY = 2000": "CHECK_EVERY = 1000", "VAL_CHECK_N = 20_000": "VAL_CHECK_N = 5_000",
             "plt.show()": "plt.close()"}
 if smoke:
     settings["SMOKE = False"] = "SMOKE = True"
