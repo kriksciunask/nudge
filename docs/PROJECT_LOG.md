@@ -432,4 +432,22 @@ Three tries ran out of GPU memory. Fix: round every batch's length up to a multi
 Paired bootstrap: RoBERTa − Transformer AUC −0.009 (clearly lower), RoBERTa − LR AUC +0.004 (clearly higher), PR-AUC vs LR not clearly different.
 Reading: with 2.6% of the data, a 355 M model that knows English is between counts and our small Transformer (d = 32, 3 blocks). Its language knowledge does not help, because the "words" are click codes, not natural language.
 
-**Kaggle run (full data)**: 2× T4 GPU, batch 64, 9 h limit (about 2.2 M visits). Results below when it finishes.
+**Kaggle run (full data, the real comparison)**: T4 GPU, batch 64, 8.7 h training = 2,098,752 of 2,336,183 training visits (90%), then 32 min scoring.
+
+| Test (293k visits) | AUC | PR-AUC | € wasted at 60% | come-back rate in top 10% |
+| --- | --- | --- | --- | --- |
+| Logistic regression | 0.716 | 0.196 | 72,317 | 23.7% |
+| RNN | 0.727 | 0.204 | 69,764 | 24.0% |
+| Transformer (3 seeds averaged) | 0.729 | 0.213 | 68,785 | 24.5% |
+| Transformer (seed 42 only) | 0.729 | 0.211 | 69,474 | 24.5% |
+| **RoBERTa-large, 2.1 M visits, 1 seed** | **0.728** | **0.209** | **69,377** | **24.5%** |
+
+Paired bootstrap (200 draws by shopper):
+- RoBERTa − Transformer (3 seeds): AUC −0.0009 (−0.0013 to −0.0003), PR-AUC −0.0037: slightly lower, clearly.
+- RoBERTa − Transformer seed 42 (one seed vs one seed, the fair pair): AUC −0.0004 (−0.0008 to +0.0002, not clearly different), PR-AUC −0.0021 (clearly lower).
+- RoBERTa − LR: AUC +0.012 (+0.011 to +0.013), PR-AUC +0.014: clearly better.
+
+Learning curve: validation AUC (20k-visit check) reached 0.737 by step 20,000 (1.3 M visits) and stayed at 0.736–0.739 to the end. The model stopped improving.
+
+**Reading (for Q&A)**: a 355 M-parameter pretrained model, about 12,000× our Transformer (29,569 parameters), trained on 2.1 M visits, ends at the same AUC as our small model. Two independent model families hit the same ceiling (≈0.73), so the limit is the information in the click words, not model size. This supports keeping the small Transformer: same quality, it runs in milliseconds on a laptop, and its attention can be shown. It also answers the lecturer's "more data / bigger model" point with evidence: more model capacity did not help, and RoBERTa's curve flattened after ~1.3 M visits.
+Caveats: one seed for RoBERTa (GPU budget); visits written as English sentences, last 30 clicks kept (covers p99 of visits).
