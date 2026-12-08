@@ -49,6 +49,7 @@ Test set: 293,402 visits from shoppers the models never saw in training (REES46 
 | **Transformer** | **0.729** (0.725–0.735) | **0.213** (0.203–0.223) |
 
 - **Money:** discounting 60% of cart abandoners, the Transformer gives €68,785 to shoppers who came back anyway, against €119,729 under the industry rule (**−43%**). The cost: 7,315 cart abandoners who did not come back got no nudge (rule: 4,080).
+- **Pretrained comparison:** RoBERTa-large (355 M parameters), fine-tuned on 2.1 M visits written as English, reaches test AUC 0.728: the same as our 29,569-parameter Transformer. The limit is what the clicks can tell, not model size (report section 5, `notebooks/08_roberta_finetune.ipynb`).
 - **Second shop:** with no retraining, on a REES46 cosmetics shop (182,980 visits), the Transformer reaches AUC 0.841 against 0.716 for the rule. That shop is easier for every model, so the fair claim is "it still clearly beats the rule".
 - **Honest limit:** Nudge predicts who comes back without help. Proving that a discount *causes* extra sales needs an A/B test, which we propose Hostinger runs next.
 

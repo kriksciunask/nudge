@@ -181,6 +181,31 @@ Every range stays above zero, so each step up the ladder is real. But the steps 
 
 Where the gain came from: in round 1 (1 in 10 shoppers, no history words, workshop settings) the Transformer scored AUC 0.682. Most of the move to 0.729 came from the history words; logistic regression alone went from 0.676 to 0.716. Round 1 also showed that shuffling the clicks inside a visit lowers the RNN (0.679 → 0.675) and the Transformer (0.682 → 0.680), while logistic regression cannot change: order carries some signal, but not much.
 
+### Would a much bigger, pretrained model do better?
+
+The lecturer suggested comparing with a pretrained model of several hundred million parameters. We fine-tuned **RoBERTa-large** (355 M parameters, pretrained on English text, Hugging Face `roberta-large`). It is a comparison only; the course rule says a downloaded model may not be the main model (`notebooks/08_roberta_finetune.ipynb`, `scripts/evaluate_roberta.py`).
+
+- **Input.** A pretrained language model reads English, so each visit is written out in plain words with the same information as the click words (`nudge/verbalize.py`): "Returning shopper. 2 to 4 visits in the last two weeks. Viewed expensive product. Added expensive product to cart again quickly." Long visits keep the last 30 clicks (99% of visits have fewer).
+- **Fine-tuning.** All weights trained further on our label: one output, binary cross-entropy, AdamW with learning rate 1e-5, warm-up then linear decay, best weights chosen on validation. Kaggle T4 GPU, 8.7 hours, 2,098,752 of the 2,336,183 training visits (90%), one seed (the free GPU budget fits one run).
+- **Scoring.** The same 293,402 test shoppers, cut-off rule, money rule and 200-draw bootstrap as above.
+
+| Model | Learned numbers | AUC (95% range) | PR-AUC (95% range) | € wasted at 60% | Top-10% come-back rate |
+| --- | --- | --- | --- | --- | --- |
+| Logistic regression | 70 | 0.716 (0.712–0.722) | 0.196 (0.188–0.206) | 72,317 | 23.7% |
+| **Transformer** (3 seeds) | 29,569 each | **0.729 (0.725–0.735)** | **0.213 (0.203–0.223)** | **68,785** | 24.5% |
+| Transformer, seed 42 only | 29,569 | 0.729 (0.724–0.735) | 0.211 (0.200–0.222) | 69,474 | 24.5% |
+| RoBERTa-large, fine-tuned (1 seed) | 355 million | 0.728 (0.724–0.734) | 0.209 (0.199–0.219) | 69,377 | 24.5% |
+
+| Paired difference | AUC (95% range) | PR-AUC (95% range) |
+| --- | --- | --- |
+| RoBERTa − Transformer, one seed each | −0.0004 (−0.0008 to +0.0002) | −0.0021 (−0.0038 to −0.0006) |
+| RoBERTa − Transformer (3 seeds) | −0.0009 (−0.0013 to −0.0003) | −0.0037 (−0.0050 to −0.0024) |
+| RoBERTa − logistic regression | +0.0119 (+0.0106 to +0.0133) | +0.0135 (+0.0099 to +0.0169) |
+
+A model about 12,000 times bigger, trained on 90% of the training visits, reaches the **same AUC** as our Transformer and a slightly lower PR-AUC. Its validation AUC stopped rising after about 1.3 million visits (0.736–0.739 from there to the end). Two very different model families reach the same ceiling, so the limit is the information in the click words, not model size or training data. This also answers the "more data" question with evidence. Our small Transformer is as good, scores a visit in milliseconds on a laptop, and its attention can be shown in the demo.
+
+Caveats: one seed for RoBERTa; its English knowledge has little to work with, because the "sentences" are click codes written out, not natural language. A shorter backup run on the Mac GPU (61,680 visits) reached AUC 0.720, so more fine-tuning data did help RoBERTa up to the same ceiling.
+
 ### Who is in the top 10%?
 
 A simpler way to say "it ranks well": among the 10% of test visits with the highest scores, how many come back?
