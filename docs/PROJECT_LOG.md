@@ -430,6 +430,6 @@ Three tries ran out of GPU memory. Fix: round every batch's length up to a multi
 | RoBERTa-large, 62k visits, 1 seed | 0.720 | 0.198 | 76,894 |
 
 Paired bootstrap: RoBERTa − Transformer AUC −0.009 (clearly lower), RoBERTa − LR AUC +0.004 (clearly higher), PR-AUC vs LR not clearly different.
-Reading: with 2.6% of the data, a 355 M model that knows English is between counts and our 0.1 M Transformer. Its language knowledge does not help, because the "words" are click codes, not natural language.
+Reading: with 2.6% of the data, a 355 M model that knows English is between counts and our small Transformer (d = 32, 3 blocks). Its language knowledge does not help, because the "words" are click codes, not natural language.
 
 **Kaggle run (full data)**: 2× T4 GPU, batch 64, 9 h limit (about 2.2 M visits). Results below when it finishes.
