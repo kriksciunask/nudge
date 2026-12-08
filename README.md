@@ -82,13 +82,7 @@ Notebooks 02–06 and all training run on a laptop; Kaggle only builds the data 
 
 ## Team
 
-| Role | Name |
-| --- | --- |
-| Data | TBD |
-| Main model | TBD |
-| Comparison | TBD |
-| Demo and GitHub | TBD |
-| Story and slides | TBD |
+IT102 group project, ISM University. All five of us worked on every part together.
 
 ## AI use
 
