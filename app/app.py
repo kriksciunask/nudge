@@ -55,19 +55,19 @@ def load_catalog() -> pd.DataFrame:
     custom["image"] = custom["photo"].map(lambda f: ROOT / "shop" / "custom" / f)
     if "friend_photo" not in custom:
         custom["friend_photo"] = ""
-    custom["friend"] = custom["friend_photo"].map(lambda f: str(ROOT / "shop" / "custom" / f) if f and (ROOT / "shop" / "custom" / f).exists() else None)
+    custom["friend"] = custom["friend_photo"].map(lambda f: str(ROOT / "shop" / "custom" / f) if f and (ROOT / "shop" / "custom" / f).exists() else "")
     custom["featured"] = True
-    shop["friend"], shop["featured"] = None, False
+    shop["friend"], shop["featured"] = "", False   # "" not None: pandas turns None into NaN, and NaN is truthy
     both = pd.concat([custom.drop(columns=["photo", "friend_photo"]), shop.drop(columns=["photo_query"])], ignore_index=True)
     both = both[both["price"] > 0]
-    both["image"] = both["image"].map(lambda p: str(p) if Path(p).exists() else None)
+    both["image"] = both["image"].map(lambda p: str(p) if Path(p).exists() else "")
     return both.set_index("id", drop=False)
 
 
 @st.cache_data
 def thumb(path: str | None, size: int = 160) -> str:
     """Small square JPEG as a data URI, for images inside HTML (cart rows, message preview)."""
-    if not path:
+    if not isinstance(path, str) or not path:   # also catches NaN from pandas
         return ""
     from PIL import Image
 
