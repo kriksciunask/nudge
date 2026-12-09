@@ -46,7 +46,8 @@ st.set_page_config(page_title=f"{SHOP} · demo shop", page_icon=":material/shopp
 
 # --- Catalogue: 16 classmate products (shown first, with a friend's photo as an easter egg) + 90 funny products ---
 @st.cache_data
-def load_catalog() -> pd.DataFrame:
+def load_catalog(files_stamp: tuple = ()) -> pd.DataFrame:
+    """files_stamp only makes the cache reload when a shop file is added or changed (cache_data keys on arguments)."""
     shop = pd.read_csv(ROOT / "shop" / "catalog.csv")
     shop["image"] = shop["id"].map(lambda i: ROOT / "shop" / "images" / f"{i}.jpg")
     custom = pd.read_csv(ROOT / "shop" / "custom" / "products.csv", dtype=str).fillna("")
@@ -79,7 +80,7 @@ def thumb(path: str | None, size: int = 160) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-CATALOG = load_catalog()
+CATALOG = load_catalog(tuple(sorted((f.name, f.stat().st_mtime_ns) for f in [ROOT / "shop" / "catalog.csv", *(ROOT / "shop" / "custom").iterdir()])))
 
 # --- Look: Mercato's own shop style (not a copy of any real brand) ---------------------------------
 # White page, photos first, ink-black actions, one tomato accent. Plus Jakarta Sans when online,
